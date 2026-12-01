@@ -16,7 +16,7 @@
         {% if company.is_service %}
         <h2>Nuestras especialidades</h2>
         {% else %}
-        <h2>Agrega tus pedidos al carrito 🛍️</h2>
+        <h2>🛍️ Agrega tus pedidos al carrito</h2>
         {% endif %}
 
       {% else %}
@@ -81,9 +81,9 @@
       <div class="text-section" onclick="detailView('{% url 'detail_product' company.id p.id p.get_slug %}')" style="cursor: pointer;">
         <h5 class="card-title text-wrap text-primary fw-bolder">{{p.name|capfirst|truncatewords:3}}</h5>
         <p class="card-text text-break text-wrap fst-italic">{{p.description|urlize_mode:"ocultar,nobr"|default:" - - - "|capfirst|truncatewords:3}}
-          <a href="{% url 'detail_product' company.id p.id p.get_slug %}" style="font-size: 14px;"><i class="bx bx-link"></i></a>
+          <a href="{% url 'detail_product' company.id p.id p.get_slug %}" style="font-size: 14px;"> ver más</a>
         </p>
-        <p class="card-text">Categoria: <small class="text-muted">{{p.category|title|truncatewords:1}}</small></p>
+        <p class="card-text text-muted"><i class="bi bi-bookmark-check"></i> <small>{{p.category|title|truncatewords:1}}</small></p>
       </div>
       <div class="cta-section">
         <div>

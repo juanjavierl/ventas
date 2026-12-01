@@ -125,8 +125,10 @@ class Product(models.Model):
         return item
 
     def porcentage(self):
-        total = (self.price_before - self.price)/self.price * 100
-        return int(total)
+        if self.price_before and self.price_before > self.price:
+            total = (self.price_before - self.price) / self.price_before * 100
+            return round(total)
+        return 0
 
     def num_aleatorio(self):#indica hace dias compraron
         num = randint(1,10)
@@ -197,7 +199,6 @@ class Imagen(models.Model):
 
 class Client(models.Model):
     names = models.CharField(max_length=150, verbose_name='Nombre completo')
-    dni = models.IntegerField(null=True, blank=True, verbose_name='Nro. Carnet/Nit (Opcional)')
     gender = models.CharField(max_length=50, choices=GENDER, default=GENDER[0][0], verbose_name='Genero')
     mobile = models.CharField(max_length=15, verbose_name='Celular (WhatsApp)')
     email = models.EmailField(max_length=100, unique=True, verbose_name='Correo Electrónico')
@@ -217,7 +218,6 @@ class Client(models.Model):
         item = model_to_dict(self)
         item['names'] = self.get_full_name()
         item['gender'] = {'id': self.gender, 'name': self.get_gender_display()}
-        item['dni'] = self.dni
         item['id'] = int(self.id)
         item['mobile'] = self.mobile
         return item
@@ -301,7 +301,6 @@ class Pedido(models.Model):
     price = models.DecimalField(max_digits=9, decimal_places=2, default=0.00)
     subtotal = models.DecimalField(max_digits=9, decimal_places=2, default=0.00)
     total = models.DecimalField(max_digits=9, decimal_places=2, default=0.00)
-    nota = models.TextField(max_length=255, null=True, blank=True)
     atributos_seleccionados = models.JSONField(default=dict, blank=True)
 
     class Meta:

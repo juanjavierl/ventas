@@ -113,7 +113,7 @@
           <option value="Pando">Pando</option>
         </select>
         <div id="div_id_fecha">
-          <label for="">Fecha y Hora a Recoger</label>
+          <label for="">Indique la fecha y hora a recoger</label>
           <input type="datetime-local" id="date_time" name="date_time"
             title="{{ company.sucursal.sucursal }}"
             value="{{ ahora }}"
@@ -201,7 +201,7 @@
               <img src="{{ i.imagen }}" alt="{{ i.name }}" style="width: 60px; height: 60px;border-radius:5px;">
             {% endif %}
               </td>
-            <td>{{i.name}} {{i.nota}}{% for nombre, valor in i.atributos.items %}<div class="small text-muted">{{nombre}}: {{valor}}</div>{% endfor %}</td>
+            <td>{{i.name}} {% for nombre, valor in i.atributos.items %}<div class="small text-muted">{{nombre}}: {{valor}}</div>{% endfor %}</td>
             <td>{{i.precio_uni|floatformat:1}} {{company.moneda}}</td>
             <td>{{i.cantidad}}</td>
             <td>{{i.total|floatformat:1}} {{company.moneda}}</td>
@@ -441,9 +441,8 @@
             const precio = parseFloat(item['price'] ?? item['precio_uni'] ?? 0);
             const total = parseFloat(item['total'] ?? (cantidad * precio));
             const opciones = Object.entries(item['atributos'] || {}).map(([nombre, valor]) => `${nombre}: ${valor}`).join(', ');
-            const nota = [opciones ? `[${opciones}]` : '', item['nota']?.trim() || ''].filter(Boolean).join(' · ');
 
-            textoWhatsapp += `• ${nombre}${nota} → ${cantidad} x ${precio} {{company.moneda}} = *${total} {{company.moneda}}*%0A`;
+            textoWhatsapp += `• ${nombre} → ${cantidad} x ${precio} {{company.moneda}} = *${total} {{company.moneda}}*%0A`;
             total_items += cantidad;
             total_gravado += total;
           }

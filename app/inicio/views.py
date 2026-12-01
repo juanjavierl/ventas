@@ -22,21 +22,40 @@ from app.inicio.models import *
 from app.tiendas.models import *
 from app.catalog.models import *
 from .forms import *
+from app.seo.services import home_seo
 
 from openai import OpenAI
 # Create your views here.
 
 def robots_txt(request):
-    sitemap_url = f"https://{request.get_host()}/sitemap.xml"
+    if request.company:
+        lines = [
+            "User-Agent: *", "Disallow: /admin/", "Disallow: /ver_planes/",
+            "Disallow: /change_password/", "Disallow: /login_user/",
+            "Disallow: /registro_company/", f"Sitemap: https://{request.get_host()}/sitemap.xml",
+        ]
+        return HttpResponse("\n".join(lines), content_type="text/plain")
     lines = [
         "User-Agent: *",
         "Disallow: /admin/",
         "Disallow: /ver_planes/",
-        "Disallow: /change_password/",
+        "Disallow: /*/change_password/",
+        "Disallow: /*/update_perfil_user/",
+        "Disallow: /*/companys/",
         "Disallow: /login_user/",
         "Disallow: /registro_company/",
+        "Disallow: /auth/",
+        "Disallow: /reset/",
+        "Disallow: /reset_password/",
+        "Disallow: /reset_password_send/",
+        "Disallow: /*/ver_carrito/",
+        "Disallow: /*/confirmar_compra/",
+        "Disallow: /*/show_productos_carrito/",
+        "Disallow: /vaciar_carrito/",
+        "Disallow: /*?search=",
+        "Disallow: /*?page=",
         "Allow: /",
-        f"Sitemap: {sitemap_url}",
+        "Sitemap: https://amceb.com/sitemap.xml",
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain")
 
@@ -50,7 +69,11 @@ def inicio(request):
         # Contar companias por categoria (en una sola consulta)
         categorias = (
             Tipo_company.objects
-            .annotate(total_companies=Count('company'))
+            .annotate(total_companies=Count('company', filter=Q(company__status=True) & (
+                Q(company__dominio__dominio_personalizado__isnull=True)
+                | Q(company__dominio__dominio_personalizado='')
+            )))
+            .filter(total_companies__gt=0)
             .order_by('-id')
         )
         # Construir el diccionario count_comp a partir del annotate
@@ -59,6 +82,7 @@ def inicio(request):
         tiendas_online = (
             Company.objects
             .filter(status=True)
+            .filter(Q(dominio__dominio_personalizado__isnull=True) | Q(dominio__dominio_personalizado=''))
             .select_related('category', 'cuidad')  # evita consultas extra
             .order_by('?')[:12]
         )
@@ -72,6 +96,7 @@ def inicio(request):
         }
         # Guardar todo en cache durante 12 horas
         cache.set('pagina_inicio', data,  60 * 60 * 12) 
+    data = {**data, 'seo': home_seo(data.get('dashboard'))}
     return render(request, 'index.html', data)
 
 def get_Dashboard():

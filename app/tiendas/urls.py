@@ -22,6 +22,7 @@ urlpatterns = [
     path('<slug:slug>/', views.redirigir_a_catalogo, name='redirigir_a_catalogo'),
     path('<int:id_company>/add_huvicacion/', views.add_huvicacion, name='add_huvicacion'),
     path('<int:id_company>/configuraciones', views.configuraciones_company, name='configuraciones'),
+    path('<int:id_company>/qr-tienda/', views.generar_qr_tienda, name='generar_qr_tienda'),
     path('<int:id_company>/precio_envio', views.precio_envio, name='precio_envio'),
     path('<int:id_company>/mostrar_precio/', views.mostrar_precio, name='mostrar_precio'),
     path('<int:id_company>/buscar_orden', views.buscar_orden, name='buscar_orden'),

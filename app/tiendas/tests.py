@@ -8,6 +8,8 @@ from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 from django.urls import reverse
 from unittest.mock import patch
+from io import BytesIO
+from PIL import Image
 
 from app.catalog.models import Client, Orden
 from app.tiendas.models import (
@@ -209,3 +211,54 @@ class CuentaPuntosTests(TestCase):
         self.client.force_login(other_user)
         not_owner = self.client.get(reverse('ranking_fidelidad', args=[self.company_a.pk]))
         self.assertEqual(not_owner.status_code, 404)
+
+
+class StoreQrTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='qr-owner', password='test')
+        self.other_user = get_user_model().objects.create_user(username='qr-other', password='test')
+        category = Tipo_company.objects.create(name='Tienda QR')
+        city = Ciudad.objects.create(ciudad='La Paz')
+        plan = Plataforma.objects.create(
+            name='Plan QR', description='Plan', contracts_min='1', price_min=1,
+            contracts_max='12', price_max=1,
+        )
+        self.company = Company.objects.create(
+            name='Mi Tienda QR', mobile='70000000', category=category, cuidad=city,
+            user=self.user, plan=plan, expiration_date=date.today() + timedelta(days=365),
+        )
+        self.client.force_login(self.user)
+
+    def _capture_qr_payloads(self):
+        payloads = []
+        original_add_data = __import__('qrcode').QRCode.add_data
+
+        def capture(instance, data, *args, **kwargs):
+            payloads.append(data)
+            return original_add_data(instance, data, *args, **kwargs)
+
+        return payloads, capture
+
+    def test_generates_complete_png_using_public_slug_url(self):
+        payloads, capture = self._capture_qr_payloads()
+        with patch('app.tiendas.views.settings.AMCEB_DOMAIN', 'amceb.example'), patch('qrcode.QRCode.add_data', new=capture):
+            response = self.client.get(reverse('generar_qr_tienda', args=[self.company.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'image/png')
+        self.assertEqual(payloads, [f'https://amceb.example/{self.company.dominio.slug}/'])
+        promo = Image.open(BytesIO(response.content))
+        self.assertEqual(promo.size, (1200, 1600))
+
+    def test_custom_domain_and_company_access_are_scoped(self):
+        self.company.dominio.dominio_personalizado = 'https://mitienda.example/'
+        self.company.dominio.save()
+        payloads, capture = self._capture_qr_payloads()
+        with patch('qrcode.QRCode.add_data', new=capture):
+            response = self.client.get(reverse('generar_qr_tienda', args=[self.company.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payloads, ['https://mitienda.example/'])
+
+        self.client.force_login(self.other_user)
+        denied = self.client.get(reverse('generar_qr_tienda', args=[self.company.pk]))
+        self.assertEqual(denied.status_code, 404)

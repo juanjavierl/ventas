@@ -18,7 +18,7 @@
         {% endif %}
         <div class="card-body" style="padding: 10px;">
           <div class="text-section">
-            <h5 class="card-title text-wrap text-primary fw-bolder">{{n.name|capfirst}}</h5>
+            <h5 class="card-title text-wrap text-primary fw-bolder"><a href="{% url 'categorias_company' n.id n.get_slug %}">{{n.name|capfirst}}</a></h5>
             <p class="card-text text-break text-wrap fst-italic">{{n.description|default:" - - - "|capfirst|truncatewords:10}}</p>
             <p class="card-text">
               {{ v }}

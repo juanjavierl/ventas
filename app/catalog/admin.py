@@ -12,13 +12,12 @@ admin.site.register([Category, Pedido, Like, Imagen, ProductAttribute])
 class ClientAdmin(admin.ModelAdmin):
     list_display = (
         'names',
-        'dni',
         'mobile',
         'address',
         'date_joined',
         'email',
     )
-    search_fields = ('names','dni',)
+    search_fields = ('names','email',)
 
 class ProductResource(resources.ModelResource):
 

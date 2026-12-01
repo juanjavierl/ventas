@@ -177,7 +177,7 @@ class FormPromocion(forms.ModelForm):
                 'id': 'id_descuento',
                 'type': 'range',
                 'min': '0',
-                'max': '100',
+                'max': '50',
                 'step': '1',
                 'autocomplete': 'off'
             }),

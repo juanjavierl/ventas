@@ -16,6 +16,7 @@ from django.db import transaction
 from django.http import Http404, JsonResponse, request
 from django.shortcuts import HttpResponse, get_object_or_404, redirect, render
 from django.template.loader import get_template
+from django.views.decorators.http import require_GET
 
 # 3. Aplicaciones locales de tu proyecto
 from app.catalog.forms import *
@@ -25,8 +26,9 @@ from app.inicio.views import get_Dashboard
 from app.tiendas.models import *
 from app.tiendas.utils import calcular_puntos_fidelidad
 from app.catalog.pricing import calculate_product_price, normalize_attribute_values
+from app.seo.services import company_seo, product_seo, product_category_seo
 # Create your views here.
-def CatalogView(request, id_company=None):
+def CatalogView(request, id_company=None, category_id=None):
     template_name = "sitio.html"
     if request.method == 'GET':
         #productos = Product.objects.filter(company_id=int(id_company)).order_by('-id')
@@ -41,6 +43,12 @@ def CatalogView(request, id_company=None):
         else:
             return redirect("/")
         productos = productos_by_company(id_company)
+        category = None
+        if category_id is not None:
+            category = get_object_or_404(Category, pk=category_id)
+            productos = productos.filter(category_id=category.pk)
+            if not productos.exists():
+                raise Http404
         page = request.GET.get('page',1)
         try:
             categorys = categorys_from_productos(productos)
@@ -59,13 +67,24 @@ def CatalogView(request, id_company=None):
                 date_expiration = True
         except:
             return redirect("/")
+        company = get_company(id_company)
+        seo = company_seo(company) if category is None else product_category_seo(
+            category, company, reverse('product_category_page', kwargs={
+                'id_company': company.pk, 'id_categoria': category.pk, 'slug': category.get_slug(),
+            })
+        )
+        seo['indexable'] = bool(company.status and not getattr(getattr(company, 'dominio', None), 'dominio_personalizado', None) and not request.company and not request.GET)
+        if page != 1 and str(page) != '1':
+            seo['indexable'] = False
         dic = {
             'categorias':categorys,
             'productos':productos,
             'paginator':paginator,
             'total_compra':sum(item['cantidad'] for item in request.session['compra']),
             't_pago':calcular_pago(request),
-            'company':get_company(id_company),
+            'company':company,
+            'product_category':category,
+            'seo':seo,
             'aviso':optener_avisos_by_company(id_company),
             'dashboard':get_Dashboard(),
             'date_expiration':date_expiration,
@@ -150,7 +169,7 @@ def get_company(id_company, user=None):
 
 def optenerProducto(request, id_company, id_producto, slug):
     productos = Product.objects.filter(company_id = int(id_company))
-    p = get_object_or_404(Product, id=id_producto, company_id=id_company)
+    p = get_object_or_404(Product.objects.select_related('company__category', 'company__cuidad', 'company__dominio', 'category'), id=id_producto, company_id=id_company)
     atributos_producto = list(p.attributes.all())
     for attribute in atributos_producto:
         attribute.option_values = normalize_attribute_values(attribute.values)
@@ -198,11 +217,6 @@ def optenerProducto(request, id_company, id_producto, slug):
         datos['total'] = str(int(request.POST['cantidad']) * precio_final)
         datos['atributos'] = {name: option['value'] for name, option in snapshot.items()}
         datos['imagen'] = p.image.url if p.image else ''
-        tiene_nota = request.POST.get('is_nota',False) == 'on'#verificamos si su pedido tiene una nota
-        if tiene_nota:
-            datos['nota'] = request.POST['nota']
-        else:
-            datos['nota'] = ""
 
         if len(data_cli) == 0:#cuanoo el carrido esta vasio
             data_cli.append(datos)
@@ -243,7 +257,9 @@ def optenerProducto(request, id_company, id_producto, slug):
         promocion = get_promacion(id_company)
         if not promocion or not promocion.promocion_vigente:
             promocion = None
-        context = { 'p':p,
+    seo = product_seo(p)
+    seo['indexable'] = bool(p.company.status and not getattr(getattr(p.company, 'dominio', None), 'dominio_personalizado', None) and not request.company and request.method == 'GET' and not request.GET)
+    context = { 'p':p,
                     'total_compra':sum(item['cantidad'] for item in data_cli),
                     'company':company,
                     'fidelidad':fidelidad,
@@ -254,7 +270,8 @@ def optenerProducto(request, id_company, id_producto, slug):
                     'address':get_address(id_company),
                     'code':get_code_meta(id_company),
                     'images_product':Imagen.objects.filter(items_id = int(id_producto)),
-                    'attributes_producto':atributos_producto,
+                   'attributes_producto':atributos_producto,
+                   'seo':seo,
                     'atributos_informativos':atributos_informativos
                 }
     return render(request,'catalog/OptenerProducto.html',context)
@@ -349,6 +366,14 @@ def mostrar_por_categoria(request, id_company, id_categoria):
         return redirect(f'/{id_company}/catalogo')
     productos = Product.objects.filter(stock__gt=0, category_id = id_categoria, company_id= id_company).prefetch_related('attributes').order_by('-id')
     return render(request, 'catalog/card_productos.html', {'productos':productos,'company':get_company(id_company)})
+
+
+@require_GET
+def product_category_page(request, id_company, id_categoria, slug):
+    category = get_object_or_404(Category, pk=id_categoria)
+    if slug != category.get_slug():
+        return redirect('product_category_page', id_company=id_company, id_categoria=id_categoria, slug=category.get_slug(), permanent=True)
+    return CatalogView(request, id_company=id_company, category_id=category.pk)
 
 def create_mail_confirmar_venta(email_propietario, subject, template_name, context):
     template = get_template(template_name)
@@ -488,7 +513,7 @@ def confirmar_compra(request, id_company):
                 precio, snapshot = calculate_product_price(producto, seleccionados)
                 Pedido.objects.create(
                     orden=orden, product=producto, cant=cantidad, price=precio,
-                    total=precio * cantidad, nota=item.get('nota', ''),
+                    total=precio * cantidad,
                     atributos_seleccionados=snapshot,
                 )
 

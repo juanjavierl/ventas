@@ -84,14 +84,31 @@
                             {% if p.image %}
                                 <img src="https://amceb.com/media/{{ p.image }}" alt="{{ p.name }}">
                             {% endif %}
-                            <p><strong>{{ p.name }}</strong></p>
+
+                            <p>
+                                <strong>{{ p.name }}</strong>
+                            </p>
+
+                            <div class="product-price">
+                                <strong>{{ p.price }} {{ item.company.moneda }}</strong>
+
+                                {% if p.price_before and p.price_before > p.price %}
+                                    <span class="price-before">
+                                        {{ p.price_before }} {{ item.company.moneda }}
+                                    </span>
+
+                                    <span class="discount">
+                                        -{{ p.porcentage }}%
+                                    </span>
+                                {% endif %}
+                            </div>
                         </div>
                     {% endfor %}
                 </div>
             </div>
         {% endfor %}
 
-        <div class="footer">
+        <div class="footer ">
             Has tu pedido ahora, productos hasta agotar Stock
         </div>
     </div>

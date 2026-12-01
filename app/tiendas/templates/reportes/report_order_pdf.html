@@ -89,9 +89,7 @@
         <div>
             <strong>Datos del Cliente:</strong><br>
             Cliente: {{ orden.client.names|title }}<br>
-            {% if orden.client.dni %}
-                Nit/C.I: {{ orden.client.dni }}<br>
-            {% endif %}
+            
             Nro Orden: {{ orden.id }}<br>
             Fecha de Pedido: {{ orden.creation_date|date:"d/m/Y H:i" }}
         </div>
@@ -111,7 +109,7 @@
             {% for p in pedidos %}
             <tr>
                 <td>{{ forloop.counter }}</td>
-                    <td>{{ p.product.name }} {{ p.nota|default:""|title }}{% pedido_atributos p %}</td>
+                    <td>{{ p.product.name }} {% pedido_atributos p %}</td>
                 <td>{{ p.cant }}</td>
                 <td>{{ p.price|floatformat:2 }}</td>
                 <td>{{ p.total|floatformat:2 }}</td>

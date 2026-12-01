@@ -2,17 +2,10 @@
 {% load static %}
 {% load extras %}
 {% block titulo %}
-{{p.name|title|truncatechars:26}} | Tienda online | Productos de {{company.name|title|truncatechars:26}} 
+{{ seo.title }}
 {% endblock titulo %}
 
-{% block tecnica_seo %}
-<meta name="description" content="{{ p.get_meta_description }}">
-<meta property="og:title" content="{{ p.get_meta_title }}">
-<meta property="og:description" content="{{ p.get_meta_description }}">
-<meta property="og:image" content="{{ p.get_meta_image }}">
-<meta property="og:url" content="https://{{ request.get_host }}{{ p.get_meta_url }}">
-<link rel="canonical" href="https://{{ request.get_host }}{{ p.get_meta_url }}">
-{% endblock tecnica_seo %}
+{% block tecnica_seo %}{% include 'seo/tags.html' %}{% endblock tecnica_seo %}
 
 {% block company %}
   {% if request.company %}
@@ -171,7 +164,7 @@
 
       <div class="col-lg-4" style="margin-top: 5px;">
         <div class="portfolio-info">
-          <h3 class="text-primary text-wrap fw-bold">{{p.name|capfirst}}</h3>
+          <h1 class="h3 text-primary text-wrap fw-bold">{{p.name|capfirst}}</h1>
           <ul>
             <li><strong>Categoria</strong>: {{p.category|capfirst}}</li>
             {% if p.code %}
@@ -251,7 +244,7 @@
                         </div>
                         {% endfor %}
                       </div>
-                    {% elif 'talla' in nombre_atributo or 'size' in nombre_atributo or 'capacidad' in nombre_atributo or nombre_atributo == 'ram' or 'ram ' in nombre_atributo or 'almacenamiento' in nombre_atributo or 'memoria' in nombre_atributo or 'storage' in nombre_atributo or 'disco' in nombre_atributo or 'peso' in nombre_atributo or 'tamaño' in nombre_atributo %}
+                    {% elif 'talle' in nombre_atributo or 'size' in nombre_atributo or 'capacidad' in nombre_atributo or nombre_atributo == 'ram' or 'ram ' in nombre_atributo or 'almacenamiento' in nombre_atributo or 'memoria' in nombre_atributo or 'storage' in nombre_atributo or 'disco' in nombre_atributo or 'peso' in nombre_atributo or 'tamaño' in nombre_atributo %}
                       <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-label="{{atributo.name}}">
                         {% for valor in atributo.option_values %}
                         <div>
@@ -260,7 +253,7 @@
                         </div>
                         {% endfor %}
                       </div>
-                    {% elif 'mayor' in nombre_atributo or 'caja' in nombre_atributo or 'paquete' in nombre_atributo %}
+                    {% elif 'mayor' in nombre_atributo or 'caja' in nombre_atributo or 'paquete' in nombre_atributo or 'unidad' in nombre_atributo or 'pieza' in nombre_atributo or 'porcion' in nombre_atributo or 'guarnicion' in nombre_atributo %}
                       <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-label="{{atributo.name}}">
                         {% for valor in atributo.option_values %}
                         <div>
@@ -741,6 +734,10 @@
   <div class="container">
     {% include 'contact.html' %}
   </div>
+  <nav aria-label="Migas de pan" class="container mt-3"><ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'redirigir_a_catalogo' company.dominio.slug %}">{{ company.name|title }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ p.name|title }}</li>
+  </ol></nav>
 </section>
 <!-- End Contact Section -->
 {% endblock contact %}

@@ -116,9 +116,7 @@
             <b>Ticket N°</b> {{ orden.id }}<br>
             <b>Fecha de pedido:</b> {{ orden.creation_date|date:"d/m/Y H:i" }}<br>
             <b>Cliente:</b> {{ orden.client|title }}<br>
-            {% if orden.client.dni %}
-            <b>Nit/C.I:</b> {{ orden.client.dni }}<br>
-            {% endif %}
+            
         </div>
 
         <table class="ticket-table">
@@ -134,7 +132,7 @@
                 {% for p in pedidos %}
                 <tr>
                     <td>{{ p.cant }}</td>
-                    <td>{{ p.product.name }} {{ p.nota|default:""|title }}{% pedido_atributos p %}</td>
+                    <td>{{ p.product.name }} {% pedido_atributos p %}</td>
                     <td>{{ p.price|floatformat:2 }}</td>
                     <td class="text-end">{{ p.total|floatformat:2 }}</td>
                 </tr>

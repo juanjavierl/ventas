@@ -47,7 +47,7 @@
         <tr>
             <td>{{forloop.counter}}</td>
             <td><img src="/media/{{p.product.image}}" alt="{{p.product.name}}" style="width: 60px; height: 60px;"></td>
-            <td>{{p.product.name}} {{p.nota|default:""|title}}{% pedido_atributos p %}</td>
+            <td>{{p.product.name}} {% pedido_atributos p %}</td>
             <td>{{p.cant}}</td>
             <td>{{p.price}}</td>
             <td>{{p.total}}</td>

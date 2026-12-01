@@ -2,6 +2,7 @@
 # 1. Biblioteca estándar de Python
 import ast
 from datetime import date, datetime, timedelta
+from io import BytesIO
 import json
 import os
 import threading
@@ -14,7 +15,7 @@ from django.contrib.auth.forms import AuthenticationForm, User, UserCreationForm
 from django.core.mail import EmailMultiAlternatives
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, ExpressionWrapper, F, IntegerField, Sum
+from django.db.models import Count, ExpressionWrapper, F, IntegerField, Sum, Q
 from django.http import Http404, HttpResponse, JsonResponse, request
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import get_template, render_to_string
@@ -22,6 +23,10 @@ from weasyprint import CSS, HTML
 from weasyprint.text.fonts import FontConfiguration
 import secrets
 from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET
+from PIL import Image, ImageDraw, ImageFont
+import qrcode
+from urllib.parse import urlparse
 
 # 3. Aplicaciones locales de tu proyecto
 from app.catalog.forms import formProducto
@@ -32,56 +37,73 @@ from app.tiendas.forms import *
 from app.tiendas.models import *
 from ventas import settings
 from app.tiendas.utils import calcular_puntos_fidelidad
+from app.seo.services import business_category_seo, city_seo
 # Create your views here.
 def getTypes(request, id_type, slug):
+    category = get_object_or_404(Tipo_company, id=int(id_type))
     if request.user.is_authenticated:
-        companys = Company.objects.filter(user_id = int(request.user.id))
+        companys = Company.objects.filter(user_id=request.user.id)
     else:
-        companys = Company.objects.filter(category=int(id_type), status=True)
-    count_productos = {}
-    for c in companys:
-        count_productos[c.name] = Product.objects.filter(company_id = int(c.id)).count()
+        companys = Company.objects.filter(
+            category_id=int(id_type), status=True,
+        ).filter(
+            Q(dominio__dominio_personalizado__isnull=True) | Q(dominio__dominio_personalizado='')
+        ).select_related('category', 'cuidad', 'dominio').distinct()
+    if slug != category.get_slug():
+        return redirect('categorias_company', id_type=id_type, slug=category.get_slug(), permanent=True)
+    companys = companys.annotate(product_count=Count('product'))
+    count_productos = {c.name: c.product_count for c in companys}
    
     request.session['compra'] = []#inicializa el carrito vacio nuevamente
     dic = {
-        'category':getType(id_type),
+        'category':category,
         'companys':companys,
         'dashboard':get_Dashboard(),
         'count_productos':count_productos,
         'ciudades':Ciudad.objects.all().order_by('-id'),
         'type_company':Tipo_company.objects.all().order_by('-id'),
         'count_comp':contar_companys(),
-        'proyectos':Proyecto.objects.all().order_by('-id')
+        'proyectos':Proyecto.objects.all().order_by('-id'),
+        'seo': {**business_category_seo(category), 'indexable': companys.count() >= 2 and not request.user.is_authenticated},
     }
     return render(request, 'card_companys.html', dic)
 
 def getCiudades(request, id_ciudad, slug):
+    city = get_object_or_404(Ciudad, id=int(id_ciudad))
     if request.user.is_authenticated:
-        companys = Company.objects.filter(user_id = int(request.user.id))
+        companys = Company.objects.filter(user_id=request.user.id)
     else:
-        companys = Company.objects.filter(cuidad=int(id_ciudad), status=True)
-    count_productos = {}
-    for c in companys:
-        count_productos[c.name] = Product.objects.filter(company_id = int(c.id)).count()
+        companys = Company.objects.filter(
+            cuidad_id=int(id_ciudad), status=True,
+        ).filter(
+            Q(dominio__dominio_personalizado__isnull=True) | Q(dominio__dominio_personalizado='')
+        ).select_related('category', 'cuidad', 'dominio').distinct()
+    if slug != city.get_slug():
+        return redirect('city', id_ciudad=id_ciudad, slug=city.get_slug(), permanent=True)
+    companys = companys.annotate(product_count=Count('product'))
+    count_productos = {c.name: c.product_count for c in companys}
 
     request.session['compra'] = []#inicializa el carrito vacio nuevamente
     dic = {
-        'ciudad':getCity(id_ciudad),
+        'ciudad':city,
         'companys':companys,
         'dashboard':get_Dashboard(),
         'count_productos':count_productos,
         'ciudades':Ciudad.objects.all().order_by('-id'),
         'type_company':Tipo_company.objects.all().order_by('-id'),
-        'count_comp':contar_companys()
+        'count_comp':contar_companys(),
+        'seo': {**city_seo(city), 'indexable': companys.count() >= 2 and not request.user.is_authenticated},
     }
     return render(request, 'card_companys.html', dic)
 
 def contar_companys():
-    type_company = Tipo_company.objects.all().order_by('-id')
-    count_comp = {}
-    for t_companys in type_company:
-        count_comp[t_companys.name] = Company.objects.filter(category_id = int(t_companys.id)).count()
-    return count_comp
+    type_company = Tipo_company.objects.annotate(public_count=Count(
+        'company', filter=Q(company__status=True) & (
+            Q(company__dominio__dominio_personalizado__isnull=True)
+            | Q(company__dominio__dominio_personalizado='')
+        )
+    ))
+    return {item.name: item.public_count for item in type_company}
 
 def getType(id_type):
     try:
@@ -443,6 +465,97 @@ def configuraciones_company(request, id_company):
         'fidelidad':Fidelidad.objects.filter(company_id=int(id_company))[:1]
     }
     return render(request,'configuraciones_company.html', dic)
+
+
+@login_required(login_url='/')
+@require_GET
+def generar_qr_tienda(request, id_company):
+    """Genera una pieza promocional PNG en memoria para el catálogo del usuario."""
+    company = get_company(id_company, request.user)
+    try:
+        dominio = company.dominio
+    except Dominio.DoesNotExist:
+        return JsonResponse({'error': 'Esta tienda todavía no tiene un catálogo configurado.'}, status=404)
+
+    # Los dominios personalizados apuntan al catálogo en la raíz; el dominio
+    # principal conserva la ruta pública por slug. Forzamos HTTPS para QR público.
+    if dominio.dominio_personalizado:
+        host = dominio.dominio_personalizado.strip().lower()
+        parsed_host = urlparse(host if '://' in host else f'//{host}')
+        host = parsed_host.netloc or parsed_host.path
+        catalog_url = f'https://{host}/'
+    else:
+        main_host = str(settings.AMCEB_DOMAIN).strip().lower()
+        parsed_host = urlparse(main_host if '://' in main_host else f'//{main_host}')
+        main_host = parsed_host.netloc or parsed_host.path
+        catalog_url = f'https://{main_host}/{dominio.slug}/'
+
+    width, height = 1200, 1600
+    image = Image.new('RGB', (width, height), '#f4f7f6')
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((45, 45, width - 45, height - 45), radius=42, fill='white', outline='#dce8e2', width=4)
+
+    def load_font(size, bold=False):
+        candidates = ['arialbd.ttf' if bold else 'arial.ttf', 'DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf']
+        for name in candidates:
+            try:
+                return ImageFont.truetype(name, size)
+            except OSError:
+                continue
+        return ImageFont.load_default()
+
+    title_font = load_font(58, True)
+    headline_font = load_font(44, True)
+    body_font = load_font(30)
+
+    # Si hay logo, se ajusta dentro de un espacio fijo preservando proporciones.
+    if company.logo:
+        try:
+            with company.logo.open('rb') as logo_file:
+                logo = Image.open(logo_file).convert('RGBA')
+                logo.thumbnail((190, 150), Image.Resampling.LANCZOS)
+                image.paste(logo, ((width - logo.width) // 2, 95), logo)
+            name_y = 285
+        except (OSError, ValueError):
+            name_y = 150
+    else:
+        name_y = 150
+
+    name = company.name.strip()
+    while draw.textbbox((0, 0), name, font=title_font)[2] > width - 150 and title_font.size > 34:
+        title_font = load_font(title_font.size - 2, True)
+    bounds = draw.textbbox((0, 0), name, font=title_font)
+    draw.text(((width - (bounds[2] - bounds[0])) / 2, name_y), name, fill='#173b2b', font=title_font)
+    draw.rounded_rectangle((430, name_y + 88, 770, name_y + 98), radius=5, fill='#2b8a5a')
+
+    qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_H, box_size=14, border=4)
+    qr.add_data(catalog_url)
+    qr.make(fit=True)
+    qr_image = qr.make_image(fill_color='#102b20', back_color='white').convert('RGB')
+    qr_image.thumbnail((760, 760), Image.Resampling.NEAREST)
+    qr_y = name_y + 140
+    image.paste(qr_image, ((width - qr_image.width) // 2, qr_y))
+
+    headline_y = qr_y + qr_image.height + 52
+    headline = '¡ESCANEA Y DESCUBRE NUESTRA TIENDA!'
+    while draw.textbbox((0, 0), headline, font=headline_font)[2] > width - 120 and headline_font.size > 30:
+        headline_font = load_font(headline_font.size - 2, True)
+    headline_bounds = draw.textbbox((0, 0), headline, font=headline_font)
+    draw.text(((width - (headline_bounds[2] - headline_bounds[0])) / 2, headline_y), headline, fill='#173b2b', font=headline_font)
+
+    lines = ('Explora nuestro catálogo desde tu celular.', '¡Encuentra lo que buscas fácilmente!')
+    body_y = headline_y + 80
+    for line in lines:
+        line_bounds = draw.textbbox((0, 0), line, font=body_font)
+        draw.text(((width - (line_bounds[2] - line_bounds[0])) / 2, body_y), line, fill='#52645a', font=body_font)
+        body_y += 46
+
+    buffer = BytesIO()
+    image.save(buffer, format='PNG', dpi=(300, 300), optimize=True)
+    response = HttpResponse(buffer.getvalue(), content_type='image/png')
+    response['Content-Disposition'] = 'inline; filename="qr-mi-tienda.png"'
+    response['Cache-Control'] = 'private, no-store, max-age=0'
+    return response
 
 def get_precio_envios(id_company):
     try:

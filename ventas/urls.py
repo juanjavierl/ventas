@@ -29,6 +29,7 @@ sitemaps = {
     'inicio': IndexSitemap,
     'companies': CompanySitemap,
     'products': ProductSitemap,
+    'product_categories': ProductCategorySitemap,
     'categorias': TipoCompanySitemap,
     'ciudades':CiudadSitemap,
 }

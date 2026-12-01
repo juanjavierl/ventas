@@ -1,3 +1,4 @@
+{% load extras %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -90,7 +91,7 @@
             <p>Tu catálogo <strong>{{ company.name }}</strong> <br>
                 expiró el <strong>{{ company.expiration_date }}</strong>.</p>
 
-            <p>{{ message }}</p>
+            <p>{{ message|urlize_mode:"ver_mas,br" }}</p>
 
             <p>
                 Contacta aquí para renovar tu plan:

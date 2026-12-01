@@ -1,0 +1,16 @@
+{% if seo %}
+<meta name="description" content="{{ seo.description }}">
+<meta name="robots" content="{% if seo.indexable %}index,follow{% else %}noindex,follow{% endif %}">
+<link rel="canonical" href="{{ seo.canonical }}">
+<meta property="og:type" content="{{ seo.og_type }}">
+<meta property="og:title" content="{{ seo.title }}">
+<meta property="og:description" content="{{ seo.description }}">
+<meta property="og:url" content="{{ seo.canonical }}">
+{% if seo.image %}<meta property="og:image" content="{{ seo.image }}">{% endif %}
+<meta name="twitter:card" content="{% if seo.image %}summary_large_image{% else %}summary{% endif %}">
+<meta name="twitter:title" content="{{ seo.title }}">
+<meta name="twitter:description" content="{{ seo.description }}">
+{% if seo.image %}<meta name="twitter:image" content="{{ seo.image }}">{% endif %}
+{% if seo.schema_json %}<script type="application/ld+json">{{ seo.schema_json|safe }}</script>{% endif %}
+{% else %}<meta name="robots" content="noindex,follow">
+{% endif %}

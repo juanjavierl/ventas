@@ -1,17 +1,11 @@
 {% extends 'index.html' %}
 
 {% block titulo %}
-    {{company.name|title|truncatechars:26}} | Tienda online | tienda de {{company.category.name|title}} | tienda en la ciudad de {{company.cuidad|title}}
+    {{ seo.title }}
 {% endblock titulo %}
   
 {% block tecnica_seo %}
-  <meta name="title" content="{{ company.get_meta_title }}">
-  <meta name="description" content="{{ company.get_meta_description }}">
-  <meta property="og:title" content="{{ company.get_meta_title }}">
-  <meta property="og:description" content="{{ company.get_meta_description }}">
-  <meta property="og:image" content="{{ company.get_meta_image }}">
-  <meta property="og:url" content="https://{{ request.get_host }}{{ company.get_meta_url }}">
-  <link rel="canonical" href="https://{{ request.get_host }}{{ company.get_meta_url }}">
+  {% include 'seo/tags.html' %}
 {% endblock tecnica_seo %}
 
 {% block company %}
@@ -68,7 +62,7 @@
     </style>
     <section id="hero" class="d-flex flex-column justify-content-center align-items-center">
       <div class="container text-center text-md-left" data-aos="fade-up">
-        <h1>{{company.name|title}}</h1><br><br>
+        <h1>{% if product_category %}{{ product_category.name|title }} en {{ company.name|title }}{% else %}{{company.name|title}}{% endif %}</h1><br><br>
         
         <a href="#team_productos" class="btn-get-started scrollto"> {% if promocion and promocion.promocion_vigente %} {{promocion.titulo}} {% else %} Ver Ultimas Novedades {% endif %} </a>
         <h2>
@@ -80,7 +74,7 @@
                 <div class="testimonial-item">
                   <p>
                     <a type="button" onclick="mostrar_por_categoria('/{{company.id}}/{{c.id}}/mostrar_por_categoria', '{{c.get_slug}}')" 
-                    href="#team_productos" class="btn btn-success btn-lg" 
+                    href="{% url 'product_category_page' company.id c.id c.get_slug %}" class="btn btn-success btn-lg" 
                     style="background-color: #1bac91;; color: white; border-radius: 50px;">
                     <i class="bi bi-bag-check"></i> {{c.name|title}}
                     </a>
@@ -151,6 +145,12 @@
   <div class="container">
     {% include 'contact.html' with company=company %}
   </div>
+  <nav aria-label="Migas de pan" class="container mt-3">
+    <ol class="breadcrumb justify-content-center">
+      <li class="breadcrumb-item"><a href="{% url 'redirigir_a_catalogo' company.dominio.slug %}">{{ company.name|title }}</a></li>
+      {% if product_category %}<li class="breadcrumb-item active" aria-current="page">{{ product_category.name|title }}</li>{% endif %}
+    </ol>
+  </nav>
 </section>
 <!-- End Contact Section -->
 {% endblock contact %}

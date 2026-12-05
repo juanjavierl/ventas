@@ -89,11 +89,11 @@
                                 <strong>{{ p.name }}</strong>
                             </p>
 
-                            <div class="product-price">
+                            <div class="product-price text-center">
                                 <strong>{{ p.price }} {{ item.company.moneda }}</strong>
-
+                                <br>
                                 {% if p.price_before and p.price_before > p.price %}
-                                    <span class="price-before">
+                                    <span class="price-before text-decoration-line-through">
                                         {{ p.price_before }} {{ item.company.moneda }}
                                     </span>
 

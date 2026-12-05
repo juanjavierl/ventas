@@ -59,6 +59,9 @@ class Proyecto(models.Model):
         slug = slugify(self.name)
         return slug or f'producto-{self.id}'
 
+    def get_description(self):
+        return self.description
+
     class Meta:
         """Meta definition for Proyecto."""
 
